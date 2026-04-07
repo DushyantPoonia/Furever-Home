@@ -1,0 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  @apply transition-all duration-300;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-light-beige text-gray-800 font-sans;
+  font-weight: 400;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  @apply font-bold text-gray-900;
+}
+
+h1 {
+  @apply text-4xl;
+}
+
+h2 {
+  @apply text-3xl;
+}
+
+h3 {
+  @apply text-2xl;
+}
+
+/* Smooth gradients */
+.gradient-primary {
+  @apply bg-gradient-to-br from-primary to-[#8fb285];
+}
+
+.gradient-accent {
+  @apply bg-gradient-to-br from-accent to-[#d66047];
+}
+
+/* Soft cards */
+.soft-card {
+  @apply bg-white rounded-3xl shadow-soft-md border border-secondary hover:shadow-soft-lg transition-all duration-300;
+}
+
+/* Smooth hover effects */
+.link-hover {
+  @apply relative transition-colors duration-300;
+}
+
+.link-hover::after {
+  @apply absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary to-accent transition-all duration-300;
+  content: '';
+}
+
+.link-hover:hover::after {
+  @apply w-full;
+}
