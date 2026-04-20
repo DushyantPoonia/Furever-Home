@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Card from '../components/Card'
 import Button from '../components/Button'
-import { authService } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -11,10 +11,12 @@ export default function Register() {
     password: '',
     confirmPassword: '',
     phone: '',
+    role: 'adopter',
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { register } = useAuth()
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -37,13 +39,30 @@ export default function Register() {
 
     try {
       const { confirmPassword, ...userData } = formData
-      const response = await authService.register(userData)
-      localStorage.setItem('token', response.data.token)
-      localStorage.setItem('userName', userData.name)
-      navigate('/dashboard')
+      console.log('[Register submit payload]', {
+        ...userData,
+        password: '[REDACTED]',
+      })
+
+      const response = await register(userData)
+      console.log('[Register success response]', response.data)
+      
+      const registeredUserData = response.data?.data?.user || response.data?.user || response.data?.data;
+      const destination = registeredUserData?.role === 'shelter' ? '/shelter-dashboard' : '/dashboard';
+      
+      navigate(destination, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.')
-      console.error('Registration error:', err)
+      const backendMessage =
+        err.response?.data?.message ||
+        err.response?.data?.error?.message ||
+        err.message
+
+      setError(backendMessage || 'Registration failed. Please try again.')
+      console.error('Registration error details:', {
+        message: err.message,
+        status: err.response?.status,
+        data: err.response?.data,
+      })
     } finally {
       setLoading(false)
     }
@@ -103,6 +122,21 @@ export default function Register() {
               placeholder="(555) 123-4567"
               className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Account Type
+            </label>
+            <select
+              name="role"
+              value={formData.role}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige cursor-pointer"
+            >
+              <option value="adopter">Adopter (Looking for a pet)</option>
+              <option value="shelter">Shelter (Rehoming pets)</option>
+            </select>
           </div>
 
           <div>

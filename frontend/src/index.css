@@ -17,6 +17,10 @@ body {
   font-weight: 400;
 }
 
+#root {
+  min-height: 100vh;
+}
+
 /* Headings */
 h1, h2, h3, h4, h5, h6 {
   @apply font-bold text-gray-900;
@@ -60,4 +64,14 @@ h3 {
 
 .link-hover:hover::after {
   @apply w-full;
+}
+
+.ambient-blob {
+  border-radius: 9999px;
+  filter: blur(36px);
+  opacity: 0.1;
+}
+
+.ambient-icon {
+  opacity: 0.09;
 }
