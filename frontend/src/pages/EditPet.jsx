@@ -22,6 +22,16 @@ export default function EditPet() {
     location: ''
   })
 
+  const buildPetPayload = () => ({
+    ...formData,
+    name: formData.name.trim(),
+    breed: formData.breed.trim(),
+    description: formData.description.trim(),
+    image: formData.image.trim(),
+    location: formData.location.trim(),
+    age: formData.age === '' ? undefined : Number(formData.age),
+  })
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({
@@ -61,12 +71,12 @@ export default function EditPet() {
     setSubmitting(true)
 
     try {
-      await petService.update(id, formData)
+      await petService.update(id, buildPetPayload())
       showSuccess('Pet updated successfully!')
       navigate('/shelter-dashboard')
     } catch (error) {
       console.error('Error updating pet:', error)
-      showError('Failed to update pet. Please try again.')
+      showError(error.response?.data?.message || 'Failed to update pet. Please try again.')
     } finally {
       setSubmitting(false)
     }

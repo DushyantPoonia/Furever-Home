@@ -20,8 +20,10 @@ export default function ShelterDashboard() {
   const [updatingId, setUpdatingId] = useState(null)
 
   useEffect(() => {
-    fetchDashboardData()
-  }, [])
+    if (user?.id || user?._id) {
+      fetchDashboardData()
+    }
+  }, [user?.id, user?._id])
 
   const fetchDashboardData = async () => {
     try {

@@ -20,6 +20,16 @@ export default function AddPet() {
     location: ''
   })
 
+  const buildPetPayload = () => ({
+    ...formData,
+    name: formData.name.trim(),
+    breed: formData.breed.trim(),
+    description: formData.description.trim(),
+    image: formData.image.trim(),
+    location: formData.location.trim(),
+    age: formData.age === '' ? undefined : Number(formData.age),
+  })
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({
@@ -33,12 +43,12 @@ export default function AddPet() {
     setLoading(true)
 
     try {
-      await petService.create(formData)
+      await petService.create(buildPetPayload())
       showSuccess('Pet added successfully!')
       navigate('/shelter-dashboard')
     } catch (error) {
       console.error('Error creating pet:', error)
-      showError('Failed to add pet. Please try again.')
+      showError(error.response?.data?.message || 'Failed to add pet. Please try again.')
     } finally {
       setLoading(false)
     }

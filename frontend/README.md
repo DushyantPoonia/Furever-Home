@@ -73,7 +73,7 @@ npm run preview
 
 ## Environment Variables
 
-- `VITE_API_URL` - Backend API URL (default: http://localhost:5000/api)
+- `VITE_API_BASE_URL` - Backend API URL (default: `/api` in development, proxied to `http://localhost:5000`)
 
 ## Technologies Used
 
