@@ -1,178 +1,206 @@
-# Pet Adoption Platform
+# Furever Home
 
-A full-stack pet adoption application with React frontend and Express.js backend.
+Furever Home is a full-stack pet adoption platform built with a React + Vite frontend and an Express + MongoDB backend. It supports pet discovery, adoption requests, saved pets, shelter management, messaging, notifications, adoption stories, and a personality-based matching flow.
 
 ## Features
 
-- ✓ User authentication (register, login)
-- ✓ Pet browsing and details
-- ✓ Favorites system
-- ✓ Adoption request system
-- ✓ Role-based access (adopter, shelter, admin)
-- ✓ Responsive design with Tailwind CSS
-- ✓ Smooth animations with Framer Motion
+- Role-based authentication for adopters, shelters, and admins
+- Public pet browsing with detailed pet pages
+- Shelter dashboard for adding, editing, and managing pets
+- Adoption request workflow for adopters and shelters
+- Favorites system for saving pets
+- In-app messaging tied to adoption requests
+- Notifications for request and message activity
+- Adoption stories with likes and comments
+- Personality match flow for adopters
+- Responsive frontend with Tailwind CSS and Framer Motion
+
+## Tech Stack
+
+- Frontend: React 18, Vite, React Router, Axios, Tailwind CSS, Framer Motion
+- Backend: Node.js, Express, MongoDB, Mongoose, JWT, bcryptjs
+- Tooling: Nodemon, Concurrently
 
 ## Project Structure
 
-```
-.
-├── server.js              # Main server file
-├── config/
-│   └── db.js             # Database configuration
-├── controllers/          # Route controllers
-│   ├── authController.js
-│   ├── petController.js
-│   ├── userController.js
-│   └── adoptionController.js
-├── models/               # Mongoose models
-│   ├── User.js
-│   ├── Pet.js
-│   └── AdoptionRequest.js
-├── routes/               # API routes
-│   ├── api.js
-│   ├── auth.js
-│   ├── pets.js
-│   ├── users.js
-│   └── adoptionRoutes.js
-├── middleware/           # Express middleware
-│   ├── authMiddleware.js
-│   └── errorMiddleware.js
-├── utils/                # Utilities
-│   ├── constants.js
-│   └── errorHandler.js
-├── frontend/             # React frontend
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── context/
-│   │   └── services/
-│   └── package.json
-├── .env                  # Environment variables
-└── package.json          # Backend dependencies
+```text
+Furever Home/
+|-- backend/
+|   |-- app.js
+|   |-- server.js
+|   |-- config/
+|   |-- controllers/
+|   |-- middleware/
+|   |-- models/
+|   |-- routes/
+|   `-- utils/
+|-- frontend/
+|   |-- public/
+|   |-- src/
+|   |   |-- api/
+|   |   |-- components/
+|   |   |-- context/
+|   |   |-- pages/
+|   |   `-- services/
+|   `-- vite.config.js
+|-- package.json
+`-- README.md
 ```
 
-## Installation
+## Main Frontend Routes
 
-### Backend Setup
+- `/` home page
+- `/browse-pets` pet listing page
+- `/pet-details/:id` pet details
+- `/stories` adoption stories
+- `/login` and `/register` authentication
+- `/dashboard/*` adopter dashboard
+- `/shelter-dashboard/*` shelter dashboard
+- `/add-pet` create pet listing
+- `/edit-pet/:id` edit pet listing
+- `/profile` user profile
+- `/personality-match` adopter matching flow
 
-1. Install backend dependencies:
-```bash
-npm install
-```
+## API Routes
 
-2. Ensure MongoDB is running locally or update `MONGODB_URI` in `.env`
+### Health
 
-3. Start the backend server:
-```bash
-npm start
-# or for development
-npm run dev
-```
+- `GET /health`
 
-### Frontend Setup
+### Auth
 
-1. Navigate to frontend directory:
-```bash
-cd frontend
-```
-
-2. Install frontend dependencies:
-```bash
-npm install
-```
-
-3. Start the development server:
-```bash
-npm run dev
-```
-
-## Environment Variables
-
-Create a `.env` file in the root directory:
-
-```
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/petadoption
-JWT_SECRET=your_super_secret_jwt_key_here_change_in_production
-JWT_EXPIRE=7d
-NODE_ENV=development
-```
-
-## API Endpoints
-
-### Authentication
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login user
-- `POST /api/auth/forgot-password` - Forgot password
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/forgot-password`
 
 ### Pets
-- `GET /api/pets` - Get all pets
-- `GET /api/pets/:id` - Get pet by ID
-- `POST /api/pets` - Create new pet (shelter/admin)
-- `PUT /api/pets/:id` - Update pet (owner/admin)
-- `DELETE /api/pets/:id` - Delete pet (owner/admin)
 
-### Users
-- `POST /api/users/favorites` - Add pet to favorites
-- `DELETE /api/users/favorites/:petId` - Remove from favorites
-- `GET /api/users/favorites` - Get user favorites
+- `GET /api/pets`
+- `GET /api/pets/:id`
+- `POST /api/pets`
+- `PUT /api/pets/:id`
+- `DELETE /api/pets/:id`
 
-### Adoptions
-- `POST /api/adoptions` - Create adoption request
-- `GET /api/adoptions/user` - Get user's requests
-- `GET /api/adoptions/shelter` - Get shelter's requests
-- `PUT /api/adoptions/:id` - Update request status
+### Adoption Requests
 
-## Technologies Used
+- `POST /api/requests/:petId`
+- `GET /api/requests/user`
+- `GET /api/requests/shelter`
+- `GET /api/requests`
+- `PUT /api/requests/:id`
 
-- **Backend**: Node.js, Express.js, MongoDB, Mongoose, JWT, bcrypt
-- **Frontend**: React, Vite, Tailwind CSS, Framer Motion, Axios
-- **Authentication**: JWT tokens
-- **Database**: MongoDB with Mongoose ODM
-- **Development mode** (with auto-reload): `npm run dev`
+### Users and Favorites
 
-## Routes
+- `GET /api/users/me`
+- `PUT /api/users/me`
+- `POST /api/users/favorites`
+- `DELETE /api/users/favorites/:petId`
+- `GET /api/users/favorites`
 
-### Basic Routes
-- `GET /` - Returns "Server is running"
+### Messages
 
-### API Routes (`/api`)
-- `GET /api/hello` - Returns a hello message
-- `POST /api/data` - Accepts JSON data and echoes it back
+- `POST /api/messages`
+- `GET /api/messages/unread`
+- `GET /api/messages/:adoptionRequestId`
 
-## Example Requests
+### Notifications
 
-### Check server status
+- `GET /api/notifications`
+- `GET /api/notifications/unread`
+- `PUT /api/notifications/:id/read`
+- `PUT /api/notifications/mark-all-read`
+
+### Stories
+
+- `GET /api/stories`
+- `POST /api/stories`
+- `POST /api/stories/:id/comments`
+- `DELETE /api/stories/:id/comments/:commentId`
+- `POST /api/stories/:id/like`
+- `DELETE /api/stories/:id`
+
+### Matching
+
+- `POST /api/match-pets`
+
+## Getting Started
+
+### 1. Install dependencies
+
+From the project root:
+
 ```bash
-curl http://localhost:5000/
+npm run install:all
 ```
 
-### Call API route
+Or install each app separately:
+
 ```bash
-curl http://localhost:5000/api/hello
+npm install
+cd backend && npm install
+cd ../frontend && npm install
 ```
 
-### Post data
-```bash
-curl -X POST http://localhost:5000/api/data \
-  -H "Content-Type: application/json" \
-  -d '{"data": "Hello World"}'
+### 2. Configure environment variables
+
+Create `backend/.env` with values like:
+
+```env
+PORT=5000
+MONGODB_URI=mongodb://localhost:27017/petpro
+JWT_SECRET=your_jwt_secret_key
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
 ```
 
-## Dependencies
+Notes:
 
-- **express** - Web framework
-- **mongoose** - MongoDB ODM
-- **cors** - Cross-origin resource sharing
-- **dotenv** - Environment variable management
+- The backend currently supports both `MONGODB_URI` and `MongoDB_URL`
+- If `PORT` is not set, the backend falls back to `5001`
+- The frontend can optionally use `VITE_API_BASE_URL` or `VITE_API_URL`
 
-## Development Dependencies
+### 3. Run the project
 
-- **nodemon** - Auto-restart server on file changes
+Run frontend and backend together from the root:
+
+```bash
+npm run dev
+```
+
+Run backend only:
+
+```bash
+cd backend
+npm run dev
+```
+
+Run frontend only:
+
+```bash
+cd frontend
+npm run dev
+```
+
+## Available Scripts
+
+At the root:
+
+- `npm run dev` starts backend and frontend together
+- `npm run start` starts the backend
+- `npm run start:frontend` builds and previews the frontend
+- `npm run build` builds the frontend
+- `npm run install:all` installs root, backend, and frontend dependencies
+
+## Current Backend Entry Points
+
+- Backend app: `backend/app.js`
+- Backend server: `backend/server.js`
+- Default backend URL: `http://localhost:5000` if set in `.env`
+- Health check: `http://localhost:5000/health`
 
 ## Notes
 
-- The server connects to MongoDB on startup
-- Graceful shutdown on CTRL+C
-- Proper error handling for database connections
-- CORS is enabled for all routes
+- Authentication is token-based and stored in local storage on the frontend
+- Protected frontend routes are enforced by role
+- Messaging and notifications require login
+- Adoption stories support likes and comments for signed-in users

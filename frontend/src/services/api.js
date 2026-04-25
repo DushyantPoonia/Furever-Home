@@ -3,7 +3,6 @@ import API from '../api/axios.js';
 const AUTH_STATE_EVENT = 'auth-state-changed';
 const extractPayload = (response) => response?.data?.data ?? response?.data ?? null;
 
-// Add token to requests if it exists
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
@@ -88,6 +87,15 @@ export const notificationService = {
   getUnreadCount: () => API.get('/notifications/unread'),
 };
 
+export const storyService = {
+  getStories: () => API.get('/stories'),
+  createStory: (data) => API.post('/stories', data),
+  addComment: (storyId, data) => API.post(`/stories/${storyId}/comments`, data),
+  deleteComment: (storyId, commentId) => API.delete(`/stories/${storyId}/comments/${commentId}`),
+  toggleLike: (storyId) => API.post(`/stories/${storyId}/like`),
+  deleteStory: (storyId) => API.delete(`/stories/${storyId}`),
+};
+
 export const userService = {
   getProfile: () => API.get('/users/me'),
   updateProfile: (data) => API.put('/users/me', data),
@@ -101,12 +109,18 @@ export const authService = {
   register: (userData) => API.post('/auth/register', userData),
   forgotPassword: (email) => API.post('/auth/forgot-password', { email }),
   logout: () => {
+    sessionStorage.setItem('intentional-logout', 'true');
     localStorage.removeItem('token');
+    localStorage.removeItem('userId');
     localStorage.removeItem('userName');
     localStorage.removeItem('userRole');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('userPhone');
+    localStorage.removeItem('userLocation');
+    localStorage.removeItem('userAvatar');
+    localStorage.removeItem('userCreatedAt');
     window.dispatchEvent(new Event(AUTH_STATE_EVENT));
+    window.location.replace('/');
   },
 };
 
@@ -117,7 +131,10 @@ export const persistAuthSession = (responseData, fallbackName = '') => {
   const userRole = user?.role || 'adopter';
   const userEmail = user?.email || '';
   const userPhone = user?.phone || '';
+  const userLocation = user?.location || '';
+  const userAvatar = user?.avatar || '';
   const userId = user?._id || user?.id || '';
+  const userCreatedAt = user?.createdAt || '';
 
   if (token) {
     localStorage.setItem('token', token);
@@ -141,6 +158,26 @@ export const persistAuthSession = (responseData, fallbackName = '') => {
 
   if (userPhone) {
     localStorage.setItem('userPhone', userPhone);
+  } else {
+    localStorage.removeItem('userPhone');
+  }
+
+  if (userLocation) {
+    localStorage.setItem('userLocation', userLocation);
+  } else {
+    localStorage.removeItem('userLocation');
+  }
+
+  if (userAvatar) {
+    localStorage.setItem('userAvatar', userAvatar);
+  } else {
+    localStorage.removeItem('userAvatar');
+  }
+
+  if (userCreatedAt) {
+    localStorage.setItem('userCreatedAt', userCreatedAt);
+  } else {
+    localStorage.removeItem('userCreatedAt');
   }
 
   window.dispatchEvent(new Event(AUTH_STATE_EVENT));

@@ -39,9 +39,9 @@ const petSchema = new mongoose.Schema({
     type: String,
     validate: {
       validator: function(v) {
-        return !v || /^https?:\/\/.+/.test(v);
+        return !v || /^https?:\/\/.+/.test(v) || /^data:image\/[a-zA-Z+.-]+;base64,/.test(v);
       },
-      message: 'Image must be a valid URL',
+      message: 'Image must be a valid URL or uploaded image data',
     },
   },
   location: {

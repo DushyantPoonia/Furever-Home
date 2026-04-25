@@ -1,23 +1,101 @@
-import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import Button from '../components/Button'
-import PetCard from '../components/PetCard'
-import { petService, adoptionService, messageService, notificationService } from '../services/api'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import DashboardShell, { DashboardPanel } from '../components/dashboard/DashboardShell'
+import MessageCenter from '../components/dashboard/MessageCenter'
+import ConfirmDialog from '../components/ConfirmDialog'
+import SmartImage from '../components/SmartImage'
+import { adoptionService, messageService, notificationService, petService } from '../services/api'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
+import { DEFAULT_AVATAR_PLACEHOLDER } from '../utils/placeholders'
+
+const requestAvatarFallback = DEFAULT_AVATAR_PLACEHOLDER
+
+function PawIcon({ className = 'h-5 w-5' }) {
+  return (
+    <svg className={className} viewBox="0 0 64 64" fill="currentColor">
+      <ellipse cx="20" cy="18.5" rx="6.2" ry="9.1" transform="rotate(-26 20 18.5)"></ellipse>
+      <ellipse cx="33" cy="14" rx="6.6" ry="9.8" transform="rotate(-4 33 14)"></ellipse>
+      <ellipse cx="46.5" cy="19" rx="6.1" ry="8.9" transform="rotate(22 46.5 19)"></ellipse>
+      <ellipse cx="14.5" cy="33.5" rx="5.8" ry="8.1" transform="rotate(-16 14.5 33.5)"></ellipse>
+      <path d="M31.8 28.6c-9.4 0-16.9 7.6-16.9 18.2 0 6.1 3.9 10.9 10.7 10.9 3.7 0 5.5-1.6 5.5-1.6s1.9 1.6 5.9 1.6c6.8 0 11.7-4.9 11.7-11.2 0-10.5-7.8-17.9-16.9-17.9Z"></path>
+    </svg>
+  )
+}
+
+function DocumentIcon({ className = 'h-5 w-5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6M9 8h2m2-5H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-6-6Z" />
+    </svg>
+  )
+}
+
+function ChatIcon({ className = 'h-5 w-5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h8m-8 4h5m7 5-3.5-2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z" />
+    </svg>
+  )
+}
+
+function PlusIcon({ className = 'h-5 w-5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v14m7-7H5" />
+    </svg>
+  )
+}
+
+function EmptyState({ title, description, action }) {
+  return (
+    <div className="rounded-[24px] border border-dashed border-[#ecdcca] bg-[#fffaf5] px-5 py-12 text-center">
+      <p className="text-lg font-bold text-[#1f2937]">{title}</p>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-[#7b8794]">{description}</p>
+      {action}
+    </div>
+  )
+}
+
+function SectionHeading({ title, description, action }) {
+  return (
+    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <h2 className="text-2xl font-extrabold tracking-tight text-[#1f2937]">{title}</h2>
+        <p className="mt-1 text-sm font-medium text-[#8a94a2]">{description}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
 
 export default function ShelterDashboard() {
+  const location = useLocation()
   const { showSuccess, showError } = useToast()
   const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const [pets, setPets] = useState([])
   const [requests, setRequests] = useState([])
-  const [messages, setMessages] = useState([])
-  const [notifications, setNotifications] = useState([])
+  const [messages, setMessages] = useState({ unreadCount: 0 })
+  const [notifications, setNotifications] = useState({ unreadCount: 0 })
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('pets')
   const [updatingId, setUpdatingId] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+
+  const pendingRequestsCount = requests.filter((request) => request.status === 'pending').length
+  const approvedRequestsCount = requests.filter((request) => request.status === 'approved').length
+
+  const shelterSummary = useMemo(() => {
+    const locationName = user?.location || pets.find((pet) => pet.location)?.location || 'Jaipur, Rajasthan'
+    const memberSince = user?.createdAt
+      ? new Date(user.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+      : 'Jan 2024'
+
+    return {
+      name: user?.name || 'Paw Haven Shelter',
+      location: locationName,
+      memberSince,
+    }
+  }, [pets, user])
 
   useEffect(() => {
     if (user?.id || user?._id) {
@@ -29,16 +107,16 @@ export default function ShelterDashboard() {
     try {
       setLoading(true)
       const [petsRes, reqRes, msgRes, notifRes] = await Promise.all([
-        petService.getPets({ owner: user?.id || user?._id }), 
+        petService.getPets({ owner: user?.id || user?._id }),
         adoptionService.getShelterRequests(),
         messageService.getUnreadCount(),
-        notificationService.getUnreadCount()
+        notificationService.getUnreadCount(),
       ])
 
-      setPets(petsRes.data.pets || petsRes.data.data?.pets || [])
-      setRequests(reqRes.data.requests || reqRes.data.data?.requests || reqRes.data.data || [])
-      setMessages({ unreadCount: msgRes.data.unreadCount || msgRes.data.data?.unreadCount || 0 })
-      setNotifications({ unreadCount: notifRes.data.unreadCount || notifRes.data.data?.unreadCount || 0 })
+      setPets(petsRes.data?.data?.pets || petsRes.data?.pets || [])
+      setRequests(reqRes.data?.data?.requests || reqRes.data?.requests || reqRes.data?.data || [])
+      setMessages({ unreadCount: msgRes.data?.data?.unreadCount || msgRes.data?.unreadCount || 0 })
+      setNotifications({ unreadCount: notifRes.data?.data?.unreadCount || notifRes.data?.unreadCount || 0 })
     } catch (error) {
       console.error('Error fetching dashboard data:', error)
       showError('Failed to load dashboard data')
@@ -48,386 +126,323 @@ export default function ShelterDashboard() {
   }
 
   const handleStatusUpdate = async (requestId, status) => {
-    setUpdatingId(requestId);
+    setUpdatingId(requestId)
     try {
       await adoptionService.updateRequestStatus(requestId, status)
-      showSuccess(`Request ${status} successfully!`)
-      setRequests(prev => prev.map(req => req._id === requestId ? { ...req, status } : req))
+      setRequests((prev) => prev.map((req) => (req._id === requestId ? { ...req, status } : req)))
+      showSuccess(`Request ${status} successfully.`)
     } catch (error) {
       console.error('Error updating request status:', error)
-      showError('Failed to update request status')
+      showError(error.response?.data?.message || 'Failed to update request status')
     } finally {
-      setUpdatingId(null);
+      setUpdatingId(null)
+    }
+  }
+
+  const handleDeletePet = async () => {
+    if (!deleteTarget) return
+
+    try {
+      await petService.delete(deleteTarget._id)
+      setPets((prev) => prev.filter((pet) => String(pet._id) !== String(deleteTarget._id)))
+      showSuccess('Pet deleted successfully.')
+      setDeleteTarget(null)
+    } catch (error) {
+      console.error('Error deleting pet:', error)
+      showError(error.response?.data?.message || 'Failed to delete pet')
+    }
+  }
+
+  const handleToggleAdopted = async (pet) => {
+    try {
+      await petService.update(pet._id, { adopted: !pet.adopted })
+      setPets((prev) => prev.map((item) => (item._id === pet._id ? { ...item, adopted: !item.adopted } : item)))
+      showSuccess(`Pet marked as ${pet.adopted ? 'available' : 'adopted'}.`)
+    } catch (error) {
+      console.error('Error updating pet status:', error)
+      showError(error.response?.data?.message || 'Failed to update pet status')
     }
   }
 
   const handleLogout = () => {
-    logout();
-    navigate('/login');
+    logout()
   }
 
-  if (loading) {
+  const currentSection = (() => {
+    if (location.pathname === '/shelter-dashboard/my-pets') return 'pets'
+    if (location.pathname === '/shelter-dashboard/requests') return 'requests'
+    if (location.pathname === '/shelter-dashboard/messages') return 'messages'
+    if (location.pathname === '/shelter-dashboard/profile') return 'profile'
+    return 'dashboard'
+  })()
+
+  const tabs = [
+    { key: 'dashboard', label: 'Overview', to: '/shelter-dashboard', icon: <PawIcon className="h-4 w-4" /> },
+    { key: 'pets', label: 'My Pets', to: '/shelter-dashboard/my-pets', icon: <DocumentIcon className="h-4 w-4" /> },
+    { key: 'requests', label: 'Requests', to: '/shelter-dashboard/requests', icon: <PawIcon className="h-4 w-4" /> },
+    { key: 'messages', label: 'Messages', to: '/shelter-dashboard/messages', icon: <ChatIcon className="h-4 w-4" /> },
+    { key: 'profile', label: 'Profile', to: '/shelter-dashboard/profile', icon: <PawIcon className="h-4 w-4" /> },
+  ]
+
+  const stats = [
+    { title: 'Total Pets', value: pets.length, note: 'All listings under your shelter', icon: <PawIcon className="h-6 w-6" />, iconWrap: 'bg-[#fff2e2] text-[#ff8a1c]' },
+    { title: 'Pending Requests', value: pendingRequestsCount, note: 'Awaiting your response', icon: <DocumentIcon className="h-6 w-6" />, iconWrap: 'bg-[#fff7df] text-[#e7a11a]' },
+    { title: 'Approved', value: approvedRequestsCount, note: 'Successful approvals so far', icon: <PawIcon className="h-6 w-6" />, iconWrap: 'bg-[#e8f8ee] text-[#16a34a]' },
+    { title: 'Unread Updates', value: (messages.unreadCount || 0) + (notifications.unreadCount || 0), note: 'Messages and notifications combined', icon: <ChatIcon className="h-6 w-6" />, iconWrap: 'bg-[#eef2ff] text-[#6366f1]' },
+  ]
+
+  const renderMainPanel = () => {
+    if (loading) {
+      return (
+        <DashboardPanel className="flex min-h-[280px] items-center justify-center">
+          <div className="flex animate-pulse gap-2">
+            <div className="h-3 w-3 rounded-full bg-orange-500"></div>
+            <div className="h-3 w-3 rounded-full bg-orange-500"></div>
+            <div className="h-3 w-3 rounded-full bg-orange-500"></div>
+          </div>
+        </DashboardPanel>
+      )
+    }
+
+    if (currentSection === 'pets') {
+      return (
+        <DashboardPanel>
+          <SectionHeading title="My Pets" description="Manage all shelter listings with cleaner cards and clearer actions." action={<Link to="/add-pet" className="inline-flex items-center gap-2 rounded-full bg-[#ff7f18] px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(249,115,22,0.24)] transition duration-300 hover:-translate-y-0.5 hover:bg-orange-500"><PlusIcon className="h-4 w-4" />Add Pet</Link>} />
+          {pets.length === 0 ? (
+            <EmptyState title="No pets added yet" description="Add your first pet to start receiving adoption requests." action={<Link to="/add-pet" className="mt-5 inline-flex rounded-full bg-[#ff7f18] px-4 py-2.5 text-sm font-bold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-orange-500">Add your first pet</Link>} />
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {pets.map((pet) => (
+                <article key={pet._id} className="overflow-hidden rounded-[26px] border border-[#eee5da] bg-white shadow-[0_12px_30px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_42px_rgba(15,23,42,0.1)]">
+                  <div className="relative h-52 overflow-hidden">
+                    {pet.image ? (
+                      <SmartImage src={pet.image} alt={pet.name || 'Pet'} className="h-full w-full object-cover transition duration-500 hover:scale-105" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,#fff6ea_0%,#eef8f1_100%)] p-6 text-center">
+                        <div>
+                          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#ff8a1c] shadow-sm">
+                            <PawIcon className="h-7 w-7" />
+                          </div>
+                          <p className="mt-3 text-sm font-bold text-[#374151]">No photo yet</p>
+                          <p className="mt-1 text-xs text-[#8a94a2]">{pet.name || 'This pet'} was added without an image.</p>
+                        </div>
+                      </div>
+                    )}
+                    <button type="button" onClick={() => handleToggleAdopted(pet)} className={`absolute right-4 top-4 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm ${pet.adopted ? 'bg-[#e0e7ff] text-[#4f46e5]' : 'bg-[#dcfce7] text-[#16a34a]'}`}>
+                      {pet.adopted ? 'Adopted' : 'Available'}
+                    </button>
+                  </div>
+                  <div className="p-5">
+                    <h3 className="text-xl font-extrabold tracking-tight text-[#1f2937]">{pet.name || 'Unknown Pet'}</h3>
+                    <p className="mt-1 text-sm text-[#8a94a2]">
+                      {pet.breed || 'Mixed Breed'}
+                      {pet.age ? ` | ${pet.age} yrs` : ''}
+                    </p>
+                    <div className="mt-5 flex items-center gap-3">
+                      <button type="button" onClick={() => navigate(`/edit-pet/${pet._id}`)} className="rounded-full border border-[#e5ddd2] bg-white px-4 py-2 text-sm font-bold text-[#374151] shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-[#fff7f1]">Edit</button>
+                      <button type="button" onClick={() => setDeleteTarget(pet)} className="rounded-full bg-red-50 px-4 py-2 text-sm font-bold text-red-600 transition duration-300 hover:-translate-y-0.5 hover:bg-red-100">Delete</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </DashboardPanel>
+      )
+    }
+
+    if (currentSection === 'requests') {
+      return (
+        <DashboardPanel>
+          <SectionHeading title="Requests" description="Review incoming requests in a more organized approval queue." />
+          <div className="space-y-4">
+            {requests.length === 0 ? (
+              <EmptyState title="No requests yet" description="Incoming adoption requests will appear here." />
+            ) : (
+              requests.map((request) => (
+                <div key={request._id} className="rounded-[24px] border border-[#f1e7dc] bg-[#fffdfa] p-5">
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div className="flex min-w-0 items-start gap-4">
+                      <SmartImage src={request.user?.avatar} fallbackSrc={requestAvatarFallback} alt={request.user?.name || 'User'} className="h-12 w-12 rounded-full object-cover" />
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-bold text-[#1f2937]">{request.user?.name || 'Unknown User'}</p>
+                        <p className="mt-1 text-sm text-[#8a94a2]">Interested in {request.pet?.name || 'Unknown Pet'}</p>
+                        <p className="mt-2 text-xs font-medium text-[#9ca3af]">{new Date(request.createdAt).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-start gap-3 md:items-end">
+                      <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${request.status === 'approved' ? 'bg-[#dcfce7] text-[#16a34a]' : request.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[#fff7e3] text-[#e7a11a]'}`}>
+                        {request.status === 'approved' ? 'Approved' : request.status === 'rejected' ? 'Rejected' : 'Pending'}
+                      </span>
+
+                      {request.status === 'pending' && (
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => handleStatusUpdate(request._id, 'approved')} disabled={updatingId === request._id} className="rounded-full bg-[#e7f7ec] px-4 py-2 text-sm font-bold text-[#16a34a] transition duration-300 hover:-translate-y-0.5 hover:bg-[#d8f1e0] disabled:transform-none">Approve</button>
+                          <button type="button" onClick={() => handleStatusUpdate(request._id, 'rejected')} disabled={updatingId === request._id} className="rounded-full bg-red-50 px-4 py-2 text-sm font-bold text-red-600 transition duration-300 hover:-translate-y-0.5 hover:bg-red-100 disabled:transform-none">Reject</button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </DashboardPanel>
+      )
+    }
+
+    if (currentSection === 'messages') {
+      return (
+        <DashboardPanel>
+          <SectionHeading title="Messages" description="Chat with adopters directly around each adoption request." />
+          <MessageCenter requests={requests} userRole="shelter" />
+        </DashboardPanel>
+      )
+    }
+
+    if (currentSection === 'profile') {
+      return (
+        <DashboardPanel>
+          <SectionHeading title="Shelter Profile" description="The essentials of your shelter account, arranged for easier reading." />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-[24px] border border-[#f1e7dc] bg-[#fffdfa] p-6">
+              <p className="text-sm font-semibold text-[#8a94a2]">Shelter Name</p>
+              <p className="mt-3 text-2xl font-extrabold tracking-tight text-[#1f2937]">{shelterSummary.name}</p>
+              <p className="mt-2 text-sm text-[#5f6b76]">{shelterSummary.location}</p>
+              <p className="mt-2 text-sm text-[#5f6b76]">Member since {shelterSummary.memberSince}</p>
+            </div>
+            <div className="rounded-[24px] border border-[#f1e7dc] bg-[#fffdfa] p-6">
+              <p className="text-sm font-semibold text-[#8a94a2]">Quick actions</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link to="/profile" className="inline-flex rounded-full bg-[#ff7f18] px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(249,115,22,0.2)] transition duration-300 hover:-translate-y-0.5 hover:bg-orange-500">Open full profile</Link>
+                <Link to="/add-pet" className="inline-flex rounded-full border border-[#e5ddd2] bg-white px-4 py-2.5 text-sm font-bold text-[#4b5563] shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-[#fff7f1]">Add new pet</Link>
+                <button type="button" onClick={handleLogout} className="inline-flex rounded-full bg-red-50 px-4 py-2.5 text-sm font-bold text-red-600 transition duration-300 hover:-translate-y-0.5 hover:bg-red-100">Logout</button>
+              </div>
+            </div>
+          </div>
+        </DashboardPanel>
+      )
+    }
+
     return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-pulse flex gap-2">
-          <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-          <div className="w-3 h-3 bg-orange-500 rounded-full animation-delay-200"></div>
-          <div className="w-3 h-3 bg-orange-500 rounded-full animation-delay-400"></div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
+        <DashboardPanel>
+          <SectionHeading title="My Pets" description="Your most recent listings, without the old isolated dashboard shell." action={<Link to="/shelter-dashboard/my-pets" className="text-sm font-bold text-[#ff7f18] transition duration-300 hover:text-orange-600">View all pets</Link>} />
+          {pets.length === 0 ? (
+            <EmptyState title="No pets listed yet" description="Add your first pet to start receiving requests from adopters." action={<Link to="/add-pet" className="mt-5 inline-flex rounded-full bg-[#ff7f18] px-4 py-2.5 text-sm font-bold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-orange-500">Add pet</Link>} />
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {pets.slice(0, 3).map((pet) => (
+                <article key={pet._id} className="overflow-hidden rounded-[26px] border border-[#eee5da] bg-white shadow-[0_12px_30px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_42px_rgba(15,23,42,0.1)]">
+                  <div className="relative h-52 overflow-hidden">
+                    {pet.image ? (
+                      <SmartImage src={pet.image} alt={pet.name || 'Pet'} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,#fff6ea_0%,#eef8f1_100%)] p-6 text-center">
+                        <div>
+                          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#ff8a1c] shadow-sm">
+                            <PawIcon className="h-7 w-7" />
+                          </div>
+                          <p className="mt-3 text-sm font-bold text-[#374151]">No photo yet</p>
+                          <p className="mt-1 text-xs text-[#8a94a2]">{pet.name || 'This pet'} was added without an image.</p>
+                        </div>
+                      </div>
+                    )}
+                    <button type="button" onClick={() => handleToggleAdopted(pet)} className={`absolute right-4 top-4 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm ${pet.adopted ? 'bg-[#e0e7ff] text-[#4f46e5]' : 'bg-[#dcfce7] text-[#16a34a]'}`}>
+                      {pet.adopted ? 'Adopted' : 'Available'}
+                    </button>
+                  </div>
+                  <div className="p-5">
+                    <h3 className="text-xl font-extrabold tracking-tight text-[#1f2937]">{pet.name || 'Unknown Pet'}</h3>
+                    <p className="mt-1 text-sm text-[#8a94a2]">
+                      {pet.breed || 'Mixed Breed'}
+                      {pet.age ? ` | ${pet.age} yrs` : ''}
+                    </p>
+                    <div className="mt-5 flex items-center gap-3">
+                      <button type="button" onClick={() => navigate(`/edit-pet/${pet._id}`)} className="rounded-full border border-[#e5ddd2] bg-white px-4 py-2 text-sm font-bold text-[#374151] shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-[#fff7f1]">Edit</button>
+                      <button type="button" onClick={() => setDeleteTarget(pet)} className="rounded-full bg-red-50 px-4 py-2 text-sm font-bold text-red-600 transition duration-300 hover:-translate-y-0.5 hover:bg-red-100">Delete</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </DashboardPanel>
+
+        <div className="space-y-6">
+          <DashboardPanel>
+            <SectionHeading title="Shelter Summary" description="A compact snapshot of your account." />
+            <div className="space-y-4 text-sm text-[#5f6b76]">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9ca3af]">Shelter</p>
+                <p className="mt-1 text-base font-bold text-[#1f2937]">{shelterSummary.name}</p>
+              </div>
+              <div className="border-t border-[#f1e7dc] pt-4">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9ca3af]">Location</p>
+                <p className="mt-1">{shelterSummary.location}</p>
+              </div>
+              <div className="border-t border-[#f1e7dc] pt-4">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9ca3af]">Member Since</p>
+                <p className="mt-1">{shelterSummary.memberSince}</p>
+              </div>
+            </div>
+          </DashboardPanel>
+
+          <DashboardPanel>
+            <SectionHeading title="Recent Requests" description="Latest adoption interest from adopters." action={<Link to="/shelter-dashboard/requests" className="text-sm font-bold text-[#ff7f18] transition duration-300 hover:text-orange-600">View all</Link>} />
+            <div className="space-y-3">
+              {requests.slice(0, 3).length === 0 ? (
+                <EmptyState title="No requests yet" description="Incoming requests will appear here." />
+              ) : (
+                requests.slice(0, 3).map((request) => (
+                  <div key={request._id} className="rounded-[24px] border border-[#f1e7dc] bg-[#fffdfa] p-4">
+                    <div className="flex items-start gap-3">
+                      <SmartImage src={request.user?.avatar} fallbackSrc={requestAvatarFallback} alt={request.user?.name || 'User'} className="h-11 w-11 rounded-full object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-[#1f2937]">{request.user?.name || 'Unknown User'}</p>
+                        <p className="mt-1 text-xs text-[#8a94a2]">Interested in {request.pet?.name || 'Unknown Pet'}</p>
+                        <div className="mt-3 flex items-center justify-between gap-3">
+                          <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${request.status === 'approved' ? 'bg-[#dcfce7] text-[#16a34a]' : request.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[#fff7e3] text-[#e7a11a]'}`}>
+                            {request.status === 'approved' ? 'Approved' : request.status === 'rejected' ? 'Rejected' : 'Pending'}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#9ca3af]">{new Date(request.createdAt).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </DashboardPanel>
         </div>
       </div>
     )
   }
 
-  const pendingRequestsCount = requests.filter(r => r.status === 'pending').length;
-  const approvedRequestsCount = requests.filter(r => r.status === 'approved').length;
-
   return (
-    <div className="relative flex flex-col lg:flex-row gap-6 xl:gap-8">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-12 top-20 h-44 w-44 rounded-full bg-[#DDF3E4] opacity-10 blur-2xl"></div>
-        <div className="absolute right-0 top-8 h-52 w-52 rounded-full bg-[#FFE7D2] opacity-[0.12] blur-3xl"></div>
-        <svg className="absolute left-[18%] top-8 h-12 w-12 text-[#E9A46C] opacity-[0.08]" viewBox="0 0 64 64" fill="currentColor">
-          <circle cx="20" cy="18" r="6"></circle>
-          <circle cx="40" cy="16" r="6"></circle>
-          <circle cx="16" cy="34" r="6"></circle>
-          <circle cx="44" cy="34" r="6"></circle>
-          <path d="M31 28c-8.5 0-16 6.7-16 14.8C15 49.2 20.5 54 31 54s16-4.8 16-11.2C47 34.7 39.5 28 31 28z"></path>
-        </svg>
-      </div>
-      {/* Sidebar - Floating Card Design */}
-      <div className="w-full lg:w-[250px] xl:w-[270px] flex-shrink-0 relative z-10">
-        <div className="bg-white/90 rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-50 p-4 flex flex-col gap-2 sticky top-24 backdrop-blur-sm">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-all font-semibold text-[15px] ${
-              activeTab === 'dashboard'
-                ? 'bg-[#F97316] text-white shadow-md shadow-orange-500/20'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
-            }`}
-          >
-            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" /></svg>
-            Dashboard
-          </button>
+    <>
+      <DashboardShell
+        title={`Welcome back, ${user?.name || 'Shelter'}`}
+        subtitle={currentSection === 'dashboard' ? 'Your pets, requests, and shelter updates are all gathered here.' : 'Manage every little shelter task from one calm workspace.'}
+        badge="Shelter Workspace"
+        heroNote={`${pendingRequestsCount} pending request${pendingRequestsCount === 1 ? '' : 's'}`}
+        heroAction={{ to: '/add-pet', label: 'Add New Pet' }}
+        tabs={tabs}
+        currentSection={currentSection}
+        stats={stats}
+      >
+        {renderMainPanel()}
+      </DashboardShell>
 
-          <button
-            onClick={() => setActiveTab('pets')}
-            className={`w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-all font-semibold text-[15px] ${
-              activeTab === 'pets'
-                ? 'bg-[#F97316] text-white shadow-md shadow-orange-500/20'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
-            }`}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" /></svg>
-            My Pets
-          </button>
-
-          <button
-            onClick={() => setActiveTab('requests')}
-            className={`w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-all font-semibold text-[15px] ${
-              activeTab === 'requests'
-                ? 'bg-[#F97316] text-white shadow-md shadow-orange-500/20'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
-            }`}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-            Requests
-          </button>
-
-          <Link to="/add-pet" className="w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-all font-semibold text-[15px] text-gray-500 hover:bg-gray-50 hover:text-gray-900">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-            Add Pet
-          </Link>
-
-          <div className="my-2 border-t border-gray-100"></div>
-
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-all font-semibold text-[15px] text-gray-500 hover:bg-red-50 hover:text-red-600"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
-            Logout
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col gap-6 xl:gap-8 relative z-10">
-        
-        {/* Hero Section */}
-        <div className="bg-gradient-to-r from-[#FFF5EC] to-[#F1FAF4] rounded-[24px] px-6 py-8 sm:px-8 xl:px-10 relative overflow-hidden flex items-center justify-between shadow-sm border border-white/60">
-          <div className="absolute -left-8 bottom-0 h-28 w-28 rounded-full bg-white opacity-20"></div>
-          <div className="absolute right-24 top-4 text-[#F5B8B8] opacity-[0.1] text-5xl">♥</div>
-          <div className="relative z-10 max-w-lg">
-            <h1 className="text-[32px] leading-tight font-extrabold text-[#111827] tracking-tight mb-2">
-              Welcome back,<br/>
-              {user?.name || 'Paw Haven Shelter'} <span className="text-[#F97316]">👋</span>
-            </h1>
-            <p className="text-gray-500 font-medium text-[17px]">
-              Here's what's happening with your pets today.
-            </p>
-          </div>
-          
-          <div className="hidden md:block absolute right-0 bottom-0 top-0 w-[38%]">
-            <img 
-              src="/images/hero_illustration.png" 
-              alt="Pets illustration" 
-              className="absolute right-0 bottom-0 h-[118%] object-contain object-right-bottom mix-blend-multiply opacity-90 drop-shadow-[0_20px_40px_rgba(0,0,0,0.08)]"
-            />
-          </div>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5">
-          <div className="bg-white/92 rounded-[20px] shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-gray-50 p-5 xl:p-6 flex items-center justify-between hover:scale-[1.02] transition-transform duration-300 backdrop-blur-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#FFF0E6] flex items-center justify-center text-[#F97316] text-2xl shadow-inner">
-                🐾
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-900 font-bold text-[15px] mb-1">Total Pets</span>
-                <span className="text-[#F97316] font-extrabold text-2xl leading-none">{pets.length}</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-white/92 rounded-[20px] shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-gray-50 p-5 xl:p-6 flex items-center justify-between hover:scale-[1.02] transition-transform duration-300 backdrop-blur-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#FFF8E6] flex items-center justify-center text-[#F59E0B] text-2xl shadow-inner">
-                ⏳
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-900 font-bold text-[15px] mb-1">Pending Requests</span>
-                <span className="text-gray-500 font-extrabold text-2xl leading-none">{pendingRequestsCount}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white/92 rounded-[20px] shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-gray-50 p-5 xl:p-6 flex items-center justify-between hover:scale-[1.02] transition-transform duration-300 backdrop-blur-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#E5F5ED] flex items-center justify-center text-[#059669] text-2xl shadow-inner">
-                ✓
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-900 font-bold text-[15px] mb-1">Approved</span>
-                <span className="text-gray-500 font-extrabold text-2xl leading-none">{approvedRequestsCount}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white/92 rounded-[20px] shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-gray-50 p-5 xl:p-6 flex items-center justify-between hover:scale-[1.02] transition-transform duration-300 relative backdrop-blur-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[#EEF2FF] flex items-center justify-center text-[#4F46E5] text-2xl shadow-inner">
-                ✉️
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-900 font-bold text-[15px] mb-1">Unread Messages</span>
-                <span className="text-gray-500 font-extrabold text-2xl leading-none">{messages.unreadCount || 0}</span>
-              </div>
-            </div>
-            {messages.unreadCount > 0 && (
-              <div className="absolute right-6 top-6 bg-[#F97316] text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shadow-md">
-                {messages.unreadCount}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Main Content Area (Tabs & Body) */}
-        <div className="flex flex-col gap-6">
-          
-          {/* Tabs */}
-          <div className="flex gap-6 border-b border-gray-200 px-2">
-            <button
-              onClick={() => setActiveTab('pets')}
-              className={`pb-4 text-[15px] font-bold transition-all relative ${
-                activeTab === 'pets' || activeTab === 'dashboard'
-                  ? 'text-[#F97316]'
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              My Pets
-              {(activeTab === 'pets' || activeTab === 'dashboard') && (
-                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#F97316] rounded-t-full" />
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('requests')}
-              className={`pb-4 text-[15px] font-bold transition-all relative flex items-center gap-2 ${
-                activeTab === 'requests'
-                  ? 'text-[#F97316]'
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              Requests
-              <span className="bg-gray-100 text-gray-600 py-0.5 px-2.5 rounded-full text-xs font-bold">
-                {pendingRequestsCount}
-              </span>
-              {activeTab === 'requests' && (
-                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#F97316] rounded-t-full" />
-              )}
-            </button>
-          </div>
-
-          {/* Action Bar */}
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-            <h2 className="text-2xl font-extrabold text-[#111827]">
-              {activeTab === 'requests' ? 'Adoption Requests' : 'My Pets'}
-            </h2>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to="/add-pet">
-                <button className="bg-[#F97316] hover:bg-orange-600 text-white rounded-full px-6 py-2.5 font-bold shadow-[0_4px_14px_rgba(249,115,22,0.3)] transition-all flex items-center gap-2 text-[14px]">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                  Add New Pet
-                </button>
-              </Link>
-              <button 
-                onClick={() => setActiveTab('requests')}
-                className="bg-[#E5F5ED] hover:bg-[#d1ecd0] text-[#059669] rounded-full px-6 py-2.5 font-bold transition-all flex items-center gap-2 text-[14px]"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
-                View Requests
-              </button>
-              <button 
-                onClick={() => setActiveTab('pets')}
-                className="bg-[#EEF2FF] hover:bg-[#e0e7ff] text-[#4F46E5] rounded-full px-6 py-2.5 font-bold transition-all flex items-center gap-2 text-[14px]"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                Manage
-              </button>
-            </div>
-          </div>
-
-          {/* Dynamic Content */}
-          <AnimatePresence mode="wait">
-            {(activeTab === 'pets' || activeTab === 'dashboard') && (
-              <motion.div
-                key="pets"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="w-full"
-              >
-                {pets.length === 0 ? (
-                  <div className="bg-white rounded-[24px] shadow-[0_4px_20px_rgb(0,0,0,0.02)] border border-gray-50 py-16 px-8 text-center flex flex-col items-center">
-                    <img 
-                      src="/images/empty_state.png" 
-                      alt="No pets" 
-                      className="w-64 h-auto object-contain mb-8 mix-blend-multiply opacity-90"
-                    />
-                    <h3 className="text-2xl font-extrabold text-[#111827] mb-3">No pets yet!</h3>
-                    <p className="text-gray-500 font-medium text-[16px] mb-8 max-w-md mx-auto">
-                      Start by adding your first pet and help them find a home ❤️
-                    </p>
-                    <Link to="/add-pet">
-                      <button className="bg-[#F97316] hover:bg-orange-600 text-white rounded-full px-8 py-3.5 font-bold shadow-[0_6px_20px_rgba(249,115,22,0.3)] transition-all flex items-center gap-2">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                        Add Your First Pet
-                      </button>
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {pets.map((pet, index) => (
-                      <PetCard key={pet._id} pet={pet} index={index} showActions />
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
-
-            {activeTab === 'requests' && (
-              <motion.div
-                key="requests"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-5"
-              >
-                {requests.length === 0 ? (
-                  <div className="bg-white rounded-[24px] shadow-[0_4px_20px_rgb(0,0,0,0.02)] border border-gray-50 py-16 px-8 text-center flex flex-col items-center">
-                    <div className="text-6xl mb-6 opacity-30">📬</div>
-                    <h3 className="text-2xl font-extrabold text-[#111827] mb-3">No pending requests</h3>
-                    <p className="text-gray-500 font-medium">When someone applies to adopt a pet, you'll see it here.</p>
-                  </div>
-                ) : (
-                  <div className="grid gap-5">
-                    {requests.map((req) => (
-                      <div
-                        key={req._id}
-                        className="bg-white border border-gray-50 p-6 md:p-8 rounded-[24px] shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-md transition-all duration-300"
-                      >
-                        <div className="flex flex-col md:flex-row justify-between items-start mb-6 gap-4">
-                          <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 bg-orange-50 text-[#F97316] rounded-2xl flex items-center justify-center font-bold text-2xl shadow-inner border border-orange-100">
-                              {req.user?.name ? req.user.name.charAt(0).toUpperCase() : 'U'}
-                            </div>
-                            <div>
-                              <h3 className="text-[19px] font-bold text-[#111827]">{req.user?.name || 'Unknown User'}</h3>
-                              <p className="text-[14px] font-medium text-gray-500">{req.user?.email || 'No email provided'}</p>
-                              <p className="text-[13px] text-gray-400 mt-0.5">{new Date(req.createdAt).toLocaleString()}</p>
-                            </div>
-                          </div>
-                          <span className={`px-4 py-1.5 rounded-full text-[13px] font-bold capitalize shadow-sm ${
-                            req.status === 'pending' ? 'bg-[#FFF8E6] text-[#D97706] border border-amber-100' :
-                            req.status === 'approved' ? 'bg-[#E5F5ED] text-[#059669] border border-green-100' :
-                            'bg-red-50 text-red-600 border border-red-100'
-                          }`}>
-                            {req.status === 'pending' ? '⏳ Pending' : req.status === 'approved' ? '🎉 Approved' : '✕ Rejected'}
-                          </span>
-                        </div>
-
-                        <div className="bg-[#F8F9FB] rounded-[20px] p-5 md:p-6 mb-8 border border-gray-100">
-                          <div className="flex items-center gap-5 mb-5">
-                            <img
-                              src={req.pet?.image || "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=150&q=80"}
-                              alt="pet"
-                              className="w-[72px] h-[72px] rounded-[16px] object-cover bg-white shadow-sm border border-gray-100"
-                            />
-                            <div>
-                              <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">Interested in</span>
-                              <h4 className="text-[18px] font-extrabold text-[#111827]">{req.pet?.name || 'Unknown Pet'}</h4>
-                            </div>
-                          </div>
-                          {req.message && (
-                            <div className="pl-5 border-l-2 border-[#F97316] py-1">
-                              <p className="text-gray-600 italic text-[15px] leading-relaxed">"{req.message}"</p>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex gap-4">
-                          <button
-                            onClick={() => handleStatusUpdate(req._id, 'approved')}
-                            className={`flex-1 rounded-full py-3 font-bold text-[15px] transition-all shadow-sm ${
-                              req.status === 'approved' 
-                                ? 'bg-[#059669] text-white shadow-[#059669]/20' 
-                                : 'bg-[#E5F5ED] text-[#059669] hover:bg-[#d1ecd0]'
-                            }`}
-                            disabled={req.status !== 'pending' || updatingId === req._id}
-                          >
-                            {updatingId === req._id ? 'Updating...' : req.status === 'approved' ? 'Approved ✓' : 'Approve Application'}
-                          </button>
-                          <button
-                            onClick={() => handleStatusUpdate(req._id, 'rejected')}
-                            className={`flex-1 rounded-full py-3 font-bold text-[15px] transition-all shadow-sm ${
-                              req.status === 'rejected' 
-                                ? 'bg-red-50 text-red-600 border border-red-200' 
-                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200'
-                            }`}
-                            disabled={req.status !== 'pending' || updatingId === req._id}
-                          >
-                            {updatingId === req._id ? 'Updating...' : req.status === 'rejected' ? 'Rejected ✕' : 'Decline Application'}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-    </div>
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title="Delete this pet?"
+        description={`This will remove ${deleteTarget?.name || 'this pet'} from your shelter listings. You can keep it by cancelling now.`}
+        confirmLabel="Delete Pet"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDeletePet}
+      />
+    </>
   )
 }

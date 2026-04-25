@@ -25,7 +25,10 @@ export function AuthProvider({ children }) {
       name: localStorage.getItem('userName'),
       role: localStorage.getItem('userRole'),
       email: localStorage.getItem('userEmail'),
-      phone: localStorage.getItem('userPhone')
+      phone: localStorage.getItem('userPhone'),
+      location: localStorage.getItem('userLocation'),
+      avatar: localStorage.getItem('userAvatar'),
+      createdAt: localStorage.getItem('userCreatedAt')
     });
   };
 
@@ -50,10 +53,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (userDataPayload) => {
-    const response = await authService.register(userDataPayload);
-    persistAuthSession(response.data);
-    syncFromStorage();
-    return response;
+    return await authService.register(userDataPayload);
   };
 
   const updateUser = (userData) => {

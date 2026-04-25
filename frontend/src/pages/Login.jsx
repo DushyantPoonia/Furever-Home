@@ -17,16 +17,16 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const { login } = useAuth()
-  const toast = useToast()
+  const { showSuccess, showError } = useToast()
 
-  // Show success message if redirected from registration
   useEffect(() => {
-    if (location.state?.message) {
-      toast.showSuccess(location.state.message)
-      // Clear the state so it doesn't show again on refresh
-      window.history.replaceState({}, document.title)
+    const message = location.state?.message
+
+    if (message) {
+      showSuccess(message)
+      navigate(location.pathname, { replace: true, state: {} })
     }
-  }, [location.state, toast])
+  }, [location.pathname, location.state?.message, navigate, showSuccess])
 
   const validateEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
@@ -36,12 +36,12 @@ export default function Login() {
     e.preventDefault()
 
     if (!validateEmail(email)) {
-      toast.showError('Please enter a valid email address.')
+      showError('Please enter a valid email address.')
       return
     }
 
     if (password.length < 6) {
-      toast.showError('Password must be at least 6 characters.')
+      showError('Password must be at least 6 characters.')
       return
     }
 
@@ -49,12 +49,12 @@ export default function Login() {
 
     try {
       const response = await login(email, password)
-      const userData = response.data?.data?.user || response.data?.user || response.data?.data;
+      const userData = response.data?.data?.user || response.data?.user || response.data?.data
       
-      toast.showSuccess('Successfully logged in! Welcome back.')
+      showSuccess('Successfully logged in! Welcome back.')
       
-      const defaultDashboard = userData?.role === 'shelter' ? '/shelter-dashboard' : '/dashboard';
-      const finalDestination = location.state?.from ? location.state.from : defaultDashboard;
+      const defaultDashboard = userData?.role === 'shelter' ? '/shelter-dashboard' : '/dashboard'
+      const finalDestination = location.state?.from ? location.state.from : defaultDashboard
       
       navigate(finalDestination, { replace: true })
     } catch (err) {
@@ -63,7 +63,7 @@ export default function Login() {
         err.response?.data?.error?.message ||
         'Login failed. Please verify your credentials.'
 
-      toast.showError(backendMessage)
+      showError(backendMessage)
     } finally {
       setLoading(false)
     }
@@ -73,7 +73,7 @@ export default function Login() {
     e.preventDefault()
     
     if (!validateEmail(forgotEmail)) {
-      toast.showError('Please enter a valid email address.')
+      showError('Please enter a valid email address.')
       return
     }
 
@@ -81,7 +81,7 @@ export default function Login() {
 
     try {
       const response = await authService.forgotPassword(forgotEmail)
-      toast.showSuccess(response.data?.message || 'Password reset instructions have been sent.')
+      showSuccess(response.data?.message || 'Password reset instructions have been sent.')
       setForgotMode(false)
     } catch (err) {
       const backendMessage =
@@ -89,15 +89,15 @@ export default function Login() {
         err.response?.data?.error?.message ||
         'Unable to process password reset request.'
 
-      toast.showError(backendMessage)
+      showError(backendMessage)
     } finally {
       setLoadingForgot(false)
     }
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[60vh]">
-      <Card className="w-full max-w-md">
+    <div className="mx-auto flex min-h-[70vh] w-full max-w-6xl items-center justify-center py-6">
+      <Card className="pattern-hearts w-full max-w-md border border-[#eee5da] bg-white/95 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
         <h1 className="text-3xl font-bold mb-6 text-center">
           {forgotMode ? 'Reset Password' : 'Login'}
         </h1>
@@ -113,7 +113,7 @@ export default function Login() {
               onChange={(e) => (forgotMode ? setForgotEmail(e.target.value) : setEmail(e.target.value))}
               placeholder="your@email.com"
               required
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige disabled:opacity-50"
+              className="bubble-input"
               disabled={forgotMode ? loadingForgot : loading}
             />
           </div>
@@ -127,9 +127,9 @@ export default function Login() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Password"
                 required
-                className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige disabled:opacity-50"
+                className="bubble-input"
                 disabled={loading}
               />
             </div>

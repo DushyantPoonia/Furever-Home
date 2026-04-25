@@ -1,301 +1,257 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Link, useLocation } from 'react-router-dom'
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import Button from './Button'
 import { useAuth } from '../context/AuthContext'
-import { notificationService } from '../services/api'
+import NotificationBell from './NotificationBell'
+import SmartImage from './SmartImage'
+import { DEFAULT_AVATAR_PLACEHOLDER } from '../utils/placeholders'
+
+function BrandIcon() {
+  return (
+    <svg className="h-6 w-6 -rotate-[14deg]" viewBox="0 0 64 64" fill="currentColor">
+      <ellipse cx="20" cy="18.5" rx="6.2" ry="9.1" transform="rotate(-26 20 18.5)"></ellipse>
+      <ellipse cx="33" cy="14" rx="6.6" ry="9.8" transform="rotate(-4 33 14)"></ellipse>
+      <ellipse cx="46.5" cy="19" rx="6.1" ry="8.9" transform="rotate(22 46.5 19)"></ellipse>
+      <ellipse cx="14.5" cy="33.5" rx="5.8" ry="8.1" transform="rotate(-16 14.5 33.5)"></ellipse>
+      <path d="M31.8 28.6c-9.4 0-16.9 7.6-16.9 18.2 0 6.1 3.9 10.9 10.7 10.9 3.7 0 5.5-1.6 5.5-1.6s1.9 1.6 5.9 1.6c6.8 0 11.7-4.9 11.7-11.2 0-10.5-7.8-17.9-16.9-17.9Z"></path>
+    </svg>
+  )
+}
+
+function MenuIcon({ open }) {
+  return (
+    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {open ? (
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18 18 6M6 6l12 12" />
+      ) : (
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 7h16M4 12h16M4 17h16" />
+      )}
+    </svg>
+  )
+}
+
+function ChevronIcon() {
+  return (
+    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m6 9 6 6 6-6" />
+    </svg>
+  )
+}
+
+function NavLink({ to, label, active, onClick }) {
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={`rounded-full px-4 py-2.5 text-sm font-extrabold tracking-tight transition duration-300 ${
+        active
+          ? 'bg-[#fff2e6] text-[#ff7f18] shadow-[0_10px_20px_rgba(249,115,22,0.14)]'
+          : 'text-[#5f6b76] hover:bg-white hover:text-[#1f2937] hover:shadow-sm'
+      }`}
+    >
+      {label}
+    </Link>
+  )
+}
+
+const GUEST_LINKS = [
+  { to: { pathname: '/', hash: '#features' }, label: 'Explore', match: 'explore' },
+  { to: '/login', label: 'Login' },
+  { to: '/register', label: 'Sign Up' },
+]
 
 export default function Navigation() {
-  const [isOpen, setIsOpen] = useState(false)
   const location = useLocation()
   const { isAuth, user, logout } = useAuth()
-  
-  const [notifications, setNotifications] = useState([])
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [showNotifications, setShowNotifications] = useState(false)
+  const [isOpen, setIsOpen] = useState(false)
+  const [showUserMenu, setShowUserMenu] = useState(false)
+  const navLinks = useMemo(() => {
+    const common = [{ to: '/', label: 'Home' }]
+
+    if (!isAuth || !user) return GUEST_LINKS
+
+    if (user.role === 'shelter') {
+      return [
+        ...common,
+        { to: '/shelter-dashboard', label: 'Dashboard' },
+        { to: '/add-pet', label: 'Add Pet' },
+        { to: '/profile', label: 'Profile' },
+      ]
+    }
+
+    return [
+      ...common,
+      { to: '/browse-pets', label: 'Browse Pets' },
+      { to: '/personality-match', label: 'Match' },
+      { to: '/stories', label: 'Stories' },
+      { to: '/dashboard', label: 'Dashboard' },
+    ]
+  }, [isAuth, user])
+
+  useEffect(() => {
+    setIsOpen(false)
+    setShowUserMenu(false)
+  }, [location.pathname])
 
   const handleLogout = () => {
     logout()
     setIsOpen(false)
+    setShowUserMenu(false)
   }
 
-  useEffect(() => {
-    let isMounted = true;
-    if (isAuth && user) {
-      const fetchNotifications = async () => {
-        try {
-          const res = await notificationService.getNotifications({ limit: 5 });
-          if (isMounted) {
-            const fetched = res.data.data.notifications || res.data.notifications || [];
-            setNotifications(fetched);
-            setUnreadCount(fetched.filter(n => !n.isRead).length);
-          }
-        } catch (error) {
-          console.error("Failed to fetch notifications");
-        }
-      };
-      fetchNotifications();
-      
-      // Optional polling
-      const interval = setInterval(fetchNotifications, 30000);
-      return () => {
-        isMounted = false;
-        clearInterval(interval);
-      }
+  const isNavActive = (link) => {
+    if (link.match === 'explore') {
+      return location.pathname === '/' && location.hash === '#features'
     }
-  }, [isAuth, user]);
 
-  const handleMarkAsRead = async (id) => {
-    try {
-      await notificationService.markAsRead(id);
-      setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch (error) {
-      console.error("Failed to mark read");
+    if (typeof link.to === 'string') {
+      return location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(link.to))
     }
+
+    return location.pathname === link.to.pathname && location.hash === link.to.hash
   }
-
-  const handleMarkAllAsRead = async () => {
-    try {
-      await notificationService.markAllAsRead();
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-    } catch (error) {
-      console.error("Failed to mark all read");
-    }
-  }
-
-  // Close mobile menu on route change
-  useEffect(() => {
-    setIsOpen(false)
-  }, [location.pathname])
 
   return (
-    <nav className="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-        {/* Logo */}
-        <Link 
-          to="/" 
-          className="flex items-center gap-2 group"
-          onClick={() => setIsOpen(false)}
-        >
-          <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center text-xl text-white transform group-hover:rotate-6 transition-transform shadow-sm">
-            🐾
+    <nav className="sticky top-0 z-50 border-b border-white/60 bg-[#f9fafb]/70 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+        <Link to="/" className="group flex items-center gap-3" onClick={() => setIsOpen(false)}>
+          <div className="relative flex h-11 w-11 items-center justify-center text-[#ff8a1c] drop-shadow-[0_12px_20px_rgba(249,115,22,0.28)] transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-3">
+            <span className="absolute h-9 w-9 rounded-full bg-[radial-gradient(circle,rgba(255,235,214,0.95)_0%,rgba(255,235,214,0)_72%)]"></span>
+            <BrandIcon />
           </div>
-          <span className="text-xl font-extrabold text-gray-900 tracking-tight">
-            Petttttpt.
-          </span>
+          <div>
+            <p className="text-lg font-extrabold tracking-tight text-[#1f2937]">Furever Home</p>
+            <p className="text-xs font-medium text-[#8a94a2]">Pet adoption platform</p>
+          </div>
         </Link>
 
-        {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center gap-8">
-          <ul className="flex gap-8 items-center">
-            {user?.role !== 'shelter' && (
-              <>
-                <li>
-                  <Link to="/" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/browse-pets" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                    Browse Pets
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/personality-match" className="text-sm font-bold text-orange-500 hover:text-orange-600 transition-colors flex items-center gap-1">
-                    <span>✨</span> Match
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/stories" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                    Stories
-                  </Link>
-                </li>
-              </>
-            )}
-          </ul>
-
-          <div className="w-px h-6 bg-gray-200"></div>
+        <div className="hidden items-center gap-3 lg:flex">
+          <div className="flex items-center gap-1 rounded-full border border-[#eee5da] bg-white/80 p-1.5 shadow-[0_12px_28px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+            {navLinks.map((link) => (
+              <NavLink
+                key={typeof link.to === 'string' ? link.to : `${link.to.pathname}${link.to.hash || ''}`}
+                to={link.to}
+                label={link.label}
+                active={isNavActive(link)}
+              />
+            ))}
+          </div>
 
           {isAuth && user ? (
-            <div className="flex items-center gap-6">
-              {user.role === 'shelter' ? (
-                <Link to="/shelter-dashboard" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                  Shelter Dashboard
-                </Link>
-              ) : (
-                <Link to="/dashboard" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                  Dashboard
-                </Link>
-              )}
-              <Link to="/profile" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                Profile
-              </Link>
-              <div className="flex items-center gap-3">
-                {/* Notification Bell Dropdown */}
-                <div className="relative">
-                  <button 
-                    onClick={() => setShowNotifications(!showNotifications)}
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:text-orange-500 hover:bg-orange-50 transition-colors relative"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                    </svg>
-                    {unreadCount > 0 && (
-                      <span className="absolute top-1 right-2 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
-                    )}
-                  </button>
-
-                  <AnimatePresence>
-                    {showNotifications && (
-                      <motion.div 
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50"
-                      >
-                        <div className="p-4 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
-                          <h3 className="font-bold text-gray-900">Notifications</h3>
-                          {unreadCount > 0 && (
-                            <button onClick={handleMarkAllAsRead} className="text-xs font-bold text-orange-500 hover:text-orange-600 transition-colors">
-                              Mark all read
-                            </button>
-                          )}
-                        </div>
-                        <div className="max-h-80 overflow-y-auto">
-                          {notifications.length > 0 ? (
-                            notifications.map(notification => (
-                              <div 
-                                key={notification._id} 
-                                onClick={() => !notification.isRead && handleMarkAsRead(notification._id)}
-                                className={`p-4 border-b border-gray-50 flex gap-3 cursor-pointer hover:bg-gray-50 transition-colors ${!notification.isRead ? 'bg-orange-50/30' : ''}`}
-                              >
-                                <div className={`w-2 h-2 mt-2 rounded-full flex-shrink-0 ${!notification.isRead ? 'bg-orange-500' : 'bg-transparent'}`}></div>
-                                <div>
-                                  <p className={`text-sm ${!notification.isRead ? 'font-bold text-gray-900' : 'text-gray-600'}`}>{notification.title}</p>
-                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{notification.message}</p>
-                                  <p className="text-xs text-gray-400 mt-2">{new Date(notification.createdAt).toLocaleDateString()}</p>
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="p-8 text-center text-gray-500 text-sm">
-                              No new notifications
-                            </div>
-                          )}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div className="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-900 font-bold text-sm">
-                  {((user?.name || 'U').charAt(0)).toUpperCase()}
-                </div>
-                <button onClick={handleLogout} className="text-sm font-bold text-gray-500 hover:text-red-500 transition-colors">
-                  Logout
+            <>
+              <NotificationBell userRole={user?.role} />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowUserMenu((value) => !value)}
+                  className="flex items-center gap-3 rounded-full border border-[#eee5da] bg-white/92 px-3 py-2 text-left shadow-[0_12px_26px_rgba(15,23,42,0.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_rgba(15,23,42,0.08)]"
+                >
+                  <div className="h-10 w-10 overflow-hidden rounded-full border border-[#f2dfca] bg-[linear-gradient(135deg,#fff0e2_0%,#ffe1c4_100%)]">
+                    <SmartImage src={user?.avatar} fallbackSrc={DEFAULT_AVATAR_PLACEHOLDER} alt={user?.name || 'User'} className="h-full w-full object-cover" />
+                  </div>
+                  <div className="hidden min-w-0 xl:block">
+                    <p className="truncate text-sm font-bold text-[#1f2937]">{user?.name || 'User'}</p>
+                    <p className="text-xs font-medium capitalize text-[#8a94a2]">{user?.role || 'member'}</p>
+                  </div>
+                  <span className="text-[#8a94a2]">
+                    <ChevronIcon />
+                  </span>
                 </button>
+
+                <AnimatePresence>
+                  {showUserMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                      className="absolute right-0 mt-3 w-60 rounded-[28px] border border-[#eee5da] bg-white/95 p-3 shadow-[0_22px_48px_rgba(15,23,42,0.12)] backdrop-blur-xl"
+                    >
+                      <div className="rounded-3xl bg-[#fff8f2] p-4">
+                        <p className="text-sm font-bold text-[#1f2937]">{user?.name || 'User'}</p>
+                        <p className="mt-1 text-xs text-[#8a94a2]">{user?.email || 'No email available'}</p>
+                      </div>
+                      <div className="mt-3 space-y-1">
+                        <Link to="/profile" className="block rounded-2xl px-4 py-3 text-sm font-semibold text-[#4b5563] transition duration-300 hover:bg-[#fff7f1] hover:text-[#1f2937]">
+                          Profile
+                        </Link>
+                        <Link
+                          to={user?.role === 'shelter' ? '/shelter-dashboard' : '/dashboard'}
+                          className="block rounded-2xl px-4 py-3 text-sm font-semibold text-[#4b5563] transition duration-300 hover:bg-[#fff7f1] hover:text-[#1f2937]"
+                        >
+                          Dashboard
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="block w-full rounded-2xl px-4 py-3 text-left text-sm font-semibold text-[#dc2626] transition duration-300 hover:bg-red-50"
+                        >
+                          Logout
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <Link to="/login" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
-                Log in
-              </Link>
-              <Link to="/register">
-                <Button size="sm">Sign Up</Button>
-              </Link>
-            </div>
-          )}
+            </>
+          ) : null}
         </div>
 
-        {/* Mobile Menu Button */}
         <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-900 hover:bg-gray-100 transition-colors z-50"
+          type="button"
+          onClick={() => setIsOpen((value) => !value)}
+          className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#eee5da] bg-white text-[#1f2937] shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md lg:hidden"
+          aria-label="Toggle navigation"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            {isOpen ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 8h16M4 16h16" />
-            )}
-          </svg>
+          <MenuIcon open={isOpen} />
         </button>
       </div>
 
-      {/* Mobile Navigation Wrapper */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-white border-b border-gray-100 overflow-hidden"
+          className="border-t border-[#eee5da] bg-white/95 backdrop-blur-xl lg:hidden"
           >
-            <div className="px-4 py-6 space-y-6">
-              {user?.role !== 'shelter' && (
-                <ul className="space-y-4">
-                  <li>
-                    <Link to="/" className="block text-lg font-bold text-gray-900">
-                      Home
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/browse-pets" className="block text-lg font-bold text-gray-900">
-                      Browse Pets
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/personality-match" className="block text-lg font-bold text-orange-500 flex items-center gap-2">
-                      <span>✨</span> Personality Match
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/stories" className="block text-lg font-bold text-gray-900">
-                      Stories
-                    </Link>
-                  </li>
-                </ul>
-              )}
-              
-              <div className="w-full h-px bg-gray-100"></div>
+            <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+              <div className="grid gap-2">
+                {navLinks.map((link) => (
+                  <NavLink
+                    key={typeof link.to === 'string' ? link.to : `${link.to.pathname}${link.to.hash || ''}`}
+                    to={link.to}
+                    label={link.label}
+                    onClick={() => setIsOpen(false)}
+                    active={isNavActive(link)}
+                  />
+                ))}
+              </div>
 
               {isAuth && user ? (
-                <div className="space-y-4">
+                <div className="rounded-[28px] border border-[#eee5da] bg-[#fffaf6] p-4 shadow-sm">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-900 font-bold">
-                      {((user?.name || 'U').charAt(0)).toUpperCase()}
+                    <div className="h-10 w-10 overflow-hidden rounded-full border border-[#f2dfca] bg-[#ffe7d2]">
+                      <SmartImage src={user?.avatar} fallbackSrc={DEFAULT_AVATAR_PLACEHOLDER} alt={user?.name || 'User'} className="h-full w-full object-cover" />
                     </div>
-                    <p className="font-bold text-gray-900">{user.name}</p>
+                    <div>
+                      <p className="text-sm font-bold text-[#1f2937]">{user?.name || 'User'}</p>
+                      <p className="text-xs font-medium capitalize text-[#8a94a2]">{user?.role || 'member'}</p>
+                    </div>
                   </div>
-                  <Link to="/profile" className="block text-lg font-bold text-gray-900">
-                    Profile
-                  </Link>
-                  {user.role === 'shelter' ? (
-                    <Link to="/shelter-dashboard" className="block text-lg font-bold text-gray-900">
-                      Shelter Dashboard
+                  <div className="mt-4 grid gap-2">
+                    <Link to="/profile" className="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-[#4b5563] shadow-sm transition duration-300 hover:bg-[#fff7f1]">
+                      Profile
                     </Link>
-                  ) : (
-                    <Link to="/dashboard" className="block text-lg font-bold text-gray-900">
-                      Dashboard
-                    </Link>
-                  )}
-                  <button onClick={handleLogout} className="block w-full text-left text-lg font-bold text-red-500">
-                    Logout
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="rounded-2xl bg-white px-4 py-3 text-left text-sm font-semibold text-[#dc2626] shadow-sm transition duration-300 hover:bg-red-50"
+                    >
+                      Logout
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <Link to="/login">
-                    <Button variant="outline" className="w-full">Log in</Button>
-                  </Link>
-                  <Link to="/register">
-                    <Button className="w-full">Sign Up</Button>
-                  </Link>
-                </div>
-              )}
+              ) : null}
             </div>
           </motion.div>
         )}

@@ -15,7 +15,7 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
 });
 
 export const updateCurrentUser = asyncHandler(async (req, res) => {
-  const { name, phone } = req.body;
+  const { name, phone, location, avatar } = req.body;
   const updates = {};
 
   if (typeof name === 'string') {
@@ -28,6 +28,14 @@ export const updateCurrentUser = asyncHandler(async (req, res) => {
 
   if (typeof phone === 'string') {
     updates.phone = phone.trim();
+  }
+
+  if (typeof location === 'string') {
+    updates.location = location.trim();
+  }
+
+  if (typeof avatar === 'string') {
+    updates.avatar = avatar.trim();
   }
 
   const updatedUser = await User.findByIdAndUpdate(

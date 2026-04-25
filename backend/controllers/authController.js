@@ -25,7 +25,7 @@ const generateToken = (userId) => {
  * POST /api/auth/register
  */
 export const registerUser = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, role = 'adopter' } = req.body;
+  const { name, email, password, phone, location = '', avatar = '', role = 'adopter' } = req.body;
   const normalizedEmail = email?.trim().toLowerCase();
 
   // Validate required fields
@@ -54,6 +54,8 @@ export const registerUser = asyncHandler(async (req, res) => {
     email: normalizedEmail,
     password: password,
     phone: phone?.trim(),
+    location: location?.trim(),
+    avatar: avatar?.trim(),
     role: role || 'adopter'
   });
 
@@ -66,6 +68,8 @@ export const registerUser = asyncHandler(async (req, res) => {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    location: user.location,
+    avatar: user.avatar,
     role: user.role,
     createdAt: user.createdAt
   };
@@ -107,6 +111,8 @@ export const loginUser = asyncHandler(async (req, res) => {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    location: user.location,
+    avatar: user.avatar,
     role: user.role,
     createdAt: user.createdAt
   };

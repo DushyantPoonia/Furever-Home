@@ -39,18 +39,11 @@ export default function Register() {
 
     try {
       const { confirmPassword, ...userData } = formData
-      console.log('[Register submit payload]', {
-        ...userData,
-        password: '[REDACTED]',
+      await register(userData)
+      navigate('/login', {
+        replace: true,
+        state: { message: 'Account created successfully. Please log in to continue.' },
       })
-
-      const response = await register(userData)
-      console.log('[Register success response]', response.data)
-      
-      const registeredUserData = response.data?.data?.user || response.data?.user || response.data?.data;
-      const destination = registeredUserData?.role === 'shelter' ? '/shelter-dashboard' : '/dashboard';
-      
-      navigate(destination, { replace: true })
     } catch (err) {
       const backendMessage =
         err.response?.data?.message ||
@@ -69,8 +62,8 @@ export default function Register() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[60vh]">
-      <Card className="w-full max-w-md">
+    <div className="mx-auto flex min-h-[70vh] w-full max-w-6xl items-center justify-center py-6">
+      <Card className="pattern-hearts w-full max-w-md border border-[#eee5da] bg-white/95 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
         <h1 className="text-3xl font-bold mb-6 text-center">Create Account</h1>
 
         {error && (
@@ -91,7 +84,7 @@ export default function Register() {
               onChange={handleChange}
               placeholder="John Doe"
               required
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
+              className="bubble-input"
             />
           </div>
 
@@ -106,7 +99,7 @@ export default function Register() {
               onChange={handleChange}
               placeholder="your@email.com"
               required
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
+              className="bubble-input"
             />
           </div>
 
@@ -120,7 +113,7 @@ export default function Register() {
               value={formData.phone}
               onChange={handleChange}
               placeholder="(555) 123-4567"
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
+              className="bubble-input"
             />
           </div>
 
@@ -132,7 +125,7 @@ export default function Register() {
               name="role"
               value={formData.role}
               onChange={handleChange}
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige cursor-pointer"
+              className="bubble-input cursor-pointer"
             >
               <option value="adopter">Adopter (Looking for a pet)</option>
               <option value="shelter">Shelter (Rehoming pets)</option>
@@ -148,9 +141,9 @@ export default function Register() {
               name="password"
               value={formData.password}
               onChange={handleChange}
-              placeholder="••••••••"
+              placeholder="********"
               required
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
+              className="bubble-input"
             />
           </div>
 
@@ -163,9 +156,9 @@ export default function Register() {
               name="confirmPassword"
               value={formData.confirmPassword}
               onChange={handleChange}
-              placeholder="••••••••"
+              placeholder="********"
               required
-              className="w-full px-4 py-2 border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-light-beige"
+              className="bubble-input"
             />
           </div>
 

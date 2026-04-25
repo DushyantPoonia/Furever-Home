@@ -14,7 +14,7 @@ export default {
         'soft-gray': '#F0EDE6',
       },
       fontFamily: {
-        sans: ['Poppins', 'system-ui', 'sans-serif'],
+        sans: ['Nunito', 'Quicksand', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         'soft': '0 4px 15px rgba(0, 0, 0, 0.08)',

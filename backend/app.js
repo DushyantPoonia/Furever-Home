@@ -10,6 +10,7 @@ import messageRoutes from './routes/messages.js';
 import notificationRoutes from './routes/notifications.js';
 import userRoutes from './routes/users.js';
 import matchRoutes from './routes/match.js';
+import storyRoutes from './routes/stories.js';
 
 /**
  * Initialize Express application
@@ -48,6 +49,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/match-pets', matchRoutes);
+app.use('/api/stories', storyRoutes);
 
 // 404 handler
 app.use(notFoundMiddleware);

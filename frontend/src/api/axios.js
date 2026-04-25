@@ -23,13 +23,25 @@ API.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+      const intentionalLogout = sessionStorage.getItem("intentional-logout") === "true";
       localStorage.removeItem("token");
       localStorage.removeItem("userRole");
       localStorage.removeItem("userName");
       localStorage.removeItem("userEmail");
       localStorage.removeItem("userPhone");
+      localStorage.removeItem("userLocation");
+      localStorage.removeItem("userAvatar");
+      localStorage.removeItem("userCreatedAt");
       window.dispatchEvent(new Event("auth-state-changed"));
-      
+
+      if (intentionalLogout) {
+        sessionStorage.removeItem("intentional-logout");
+        if (window.location.pathname !== '/') {
+          window.location.href = '/';
+        }
+        return Promise.reject(error);
+      }
+
       if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
         window.location.href = '/login';
       }

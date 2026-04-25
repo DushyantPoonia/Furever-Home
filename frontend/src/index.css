@@ -1,29 +1,61 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Quicksand:wght@500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-* {
-  @apply transition-all duration-300;
-}
-
 html {
   scroll-behavior: smooth;
 }
 
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+:root {
+  --petpro-bg: #f9fafb;
+  --petpro-text: #374151;
+  --petpro-card: rgba(255, 255, 255, 0.82);
+  --petpro-border: rgba(240, 229, 218, 0.92);
+  --petpro-shadow: 0 20px 45px rgba(148, 163, 184, 0.14);
+  --petpro-shadow-hover: 0 28px 55px rgba(148, 163, 184, 0.2);
+  --petpro-gradient: linear-gradient(180deg, #fef8f2 0%, #f7fbf8 45%, #fdfaf7 100%);
+}
+
 body {
-  @apply bg-light-beige text-gray-800 font-sans;
+  @apply text-gray-800 font-sans;
+  background:
+    radial-gradient(circle at top left, rgba(255, 226, 213, 0.45), transparent 28%),
+    radial-gradient(circle at 85% 10%, rgba(220, 243, 228, 0.5), transparent 24%),
+    radial-gradient(circle at 50% 100%, rgba(250, 232, 214, 0.35), transparent 30%),
+    var(--petpro-gradient);
+  color: var(--petpro-text);
   font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease, opacity 220ms ease;
 }
 
 #root {
   min-height: 100vh;
 }
 
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Headings */
 h1, h2, h3, h4, h5, h6 {
   @apply font-bold text-gray-900;
+  font-family: 'Quicksand', 'Nunito', system-ui, sans-serif;
 }
 
 h1 {
@@ -49,7 +81,11 @@ h3 {
 
 /* Soft cards */
 .soft-card {
-  @apply bg-white rounded-3xl shadow-soft-md border border-secondary hover:shadow-soft-lg transition-all duration-300;
+  @apply rounded-[2rem] border transition-all duration-300;
+  background: var(--petpro-card);
+  border-color: var(--petpro-border);
+  box-shadow: var(--petpro-shadow);
+  backdrop-filter: blur(16px);
 }
 
 /* Smooth hover effects */
@@ -69,9 +105,78 @@ h3 {
 .ambient-blob {
   border-radius: 9999px;
   filter: blur(36px);
-  opacity: 0.1;
+  opacity: 0.14;
 }
 
 .ambient-icon {
-  opacity: 0.09;
+  opacity: 0.11;
+}
+
+.paw-drift {
+  animation: paw-drift 8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.paw-drift-delay {
+  animation-delay: -2.5s;
+}
+
+.paw-drift-slow {
+  animation-duration: 11s;
+}
+
+.pattern-hearts {
+  background-image:
+    radial-gradient(circle at 15% 30%, rgba(245, 167, 167, 0.18) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 75% 20%, rgba(255, 191, 155, 0.14) 0 5px, transparent 5.5px),
+    radial-gradient(circle at 45% 75%, rgba(185, 216, 184, 0.18) 0 4px, transparent 4.5px);
+  background-size: 160px 160px;
+}
+
+.pattern-paws {
+  background-image:
+    radial-gradient(circle at 20px 18px, rgba(232, 166, 107, 0.07) 0 5px, transparent 5.5px),
+    radial-gradient(circle at 34px 14px, rgba(232, 166, 107, 0.07) 0 5px, transparent 5.5px),
+    radial-gradient(circle at 14px 34px, rgba(232, 166, 107, 0.07) 0 5px, transparent 5.5px),
+    radial-gradient(circle at 38px 34px, rgba(232, 166, 107, 0.07) 0 5px, transparent 5.5px),
+    radial-gradient(ellipse at 26px 46px, rgba(232, 166, 107, 0.07) 0 11px, transparent 11.5px);
+  background-size: 88px 88px;
+}
+
+.bubble-input {
+  @apply w-full rounded-[1.5rem] border bg-white/90 px-4 py-3.5 text-gray-700 outline-none transition duration-300;
+  border-color: #e8dfd4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 8px 20px rgba(15, 23, 42, 0.04);
+}
+
+.bubble-input:focus {
+  border-color: #f3c69a;
+  box-shadow: 0 0 0 4px rgba(255, 191, 155, 0.18), 0 16px 34px rgba(249, 115, 22, 0.08);
+}
+
+.bubble-input:disabled {
+  opacity: 0.72;
+}
+
+@keyframes paw-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

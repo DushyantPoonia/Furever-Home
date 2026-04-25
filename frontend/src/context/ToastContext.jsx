@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import Toast from '../components/Toast'
 
 const ToastContext = createContext()
@@ -14,36 +14,48 @@ export const useToast = () => {
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([])
 
-  const addToast = (message, type = 'success', duration = 5000) => {
-    const id = Date.now() + Math.random()
-    const toast = { id, message, type, duration }
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id))
+  }, [])
 
-    setToasts(prev => [...prev, toast])
+  const addToast = useCallback((message, type = 'success', duration = 5000) => {
+    const normalizedMessage = typeof message === 'string' ? message.trim() : ''
+    if (!normalizedMessage) {
+      return null
+    }
+
+    const id = Date.now() + Math.random()
+    const toast = { id, message: normalizedMessage, type, duration }
+
+    setToasts((prev) => {
+      const recentDuplicate = prev.find(
+        (item) => item.message === normalizedMessage && item.type === type
+      )
+
+      if (recentDuplicate) {
+        return prev
+      }
+
+      return [...prev, toast]
+    })
 
     return id
-  }
+  }, [])
 
-  const removeToast = (id) => {
-    setToasts(prev => prev.filter(toast => toast.id !== id))
-  }
-
-  const showSuccess = (message, duration) => addToast(message, 'success', duration)
-  const showError = (message, duration) => addToast(message, 'error', duration)
-  const showWarning = (message, duration) => addToast(message, 'warning', duration)
-  const showInfo = (message, duration) => addToast(message, 'info', duration)
+  const value = useMemo(() => ({
+    showSuccess: (message, duration) => addToast(message, 'success', duration),
+    showError: (message, duration) => addToast(message, 'error', duration),
+    showWarning: (message, duration) => addToast(message, 'warning', duration),
+    showInfo: (message, duration) => addToast(message, 'info', duration),
+    addToast,
+    removeToast,
+  }), [addToast, removeToast])
 
   return (
-    <ToastContext.Provider value={{
-      showSuccess,
-      showError,
-      showWarning,
-      showInfo,
-      addToast,
-      removeToast
-    }}>
+    <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed top-0 right-0 z-50 space-y-2 p-4">
-        {toasts.map(toast => (
+      <div className="pointer-events-none fixed top-4 right-4 z-50 flex w-full max-w-sm flex-col gap-3">
+        {toasts.map((toast) => (
           <Toast
             key={toast.id}
             message={toast.message}

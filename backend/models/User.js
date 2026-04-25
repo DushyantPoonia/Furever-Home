@@ -26,6 +26,22 @@ const userSchema = new mongoose.Schema({
     trim: true,
     default: '',
   },
+  location: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  avatar: {
+    type: String,
+    trim: true,
+    default: '',
+    validate: {
+      validator: function(v) {
+        return !v || /^https?:\/\/.+/.test(v) || /^data:image\/[a-zA-Z+.-]+;base64,/.test(v);
+      },
+      message: 'Avatar must be a valid URL or uploaded image data',
+    },
+  },
   role: {
     type: String,
     enum: ['adopter', 'shelter'],
